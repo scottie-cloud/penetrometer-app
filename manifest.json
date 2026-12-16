@@ -1,0 +1,3 @@
+{ "name": "Penetrometer", "short_name": "Penetrometer", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f4f5f1", "theme_color": "#1d3a2a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

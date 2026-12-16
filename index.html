@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Penetrometer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a2a">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root { --bg:#f4f5f1; --card:#fff; --line:#cfd4c8; --text:#141a14; --dim:#566056; --green:#1d6b3a; --red:#c0281c; --amber:#b46a00; --blue:#1857a6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:17px/1.35 Roboto, "Helvetica Neue", Arial, sans-serif; padding-bottom:40px; }
+  header { background:#1d3a2a; color:#fff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; z-index:5; }
+  header b { font-size:18px; }
+  #conn { font-size:14px; opacity:.9; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:10px; padding:12px; }
+  h2 { font-size:13px; margin:0 0 8px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .big { font-size:46px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .unit { font-size:16px; color:var(--dim); font-weight:400; }
+  .sub { font-size:14px; color:var(--dim); font-variant-numeric:tabular-nums; margin-top:4px; min-height:19px; }
+  button { font:inherit; font-weight:600; border:1px solid #8b958b; background:#eef0ea; color:var(--text); border-radius:10px; padding:13px 10px; min-height:50px; width:100%; }
+  button:active { background:#dfe3d8; }
+  button.go { background:var(--green); color:#fff; border-color:var(--green); }
+  button.stop { background:var(--red); color:#fff; border-color:var(--red); }
+  button.small { width:auto; min-height:40px; padding:8px 12px; font-size:15px; }
+  header button { width:auto; min-height:40px; padding:8px 14px; background:#fff; }
+  input[type=text], input[type=number] { font:inherit; width:100%; padding:12px; border:1px solid #8b958b; border-radius:10px; background:#fff; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row > * { flex:1; }
+  #banner { display:none; margin:10px; padding:12px; border-radius:12px; font-weight:700; color:#fff; background:var(--red); }
+  #note { margin:10px; padding:10px 12px; border-radius:12px; background:#fff4d6; border:1px solid #e2c36a; font-size:15px; display:none; }
+  canvas { width:100%; height:380px; display:block; touch-action:pan-y; }
+  .rec { border-top:1px solid var(--line); padding:9px 0; display:flex; gap:10px; align-items:center; }
+  .rec:first-child { border-top:0; }
+  .rec input { width:24px; height:24px; flex:none; }
+  .rec .t { flex:1; min-width:0; }
+  .rec .t b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rec .t span { font-size:13px; color:var(--dim); }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; margin-top:8px; }
+  td, th { text-align:right; padding:5px 4px; border-bottom:1px solid var(--line); }
+  td:first-child, th:first-child { text-align:left; }
+  details summary { font-weight:600; padding:4px 0; }
+  .est { color:var(--amber); font-weight:700; }
+  [hidden] { display:none !important; }
+  body { padding-bottom:84px; }
+  nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:#fff; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); z-index:6; }
+  nav button { border:0; border-radius:0; background:none; min-height:58px; color:var(--dim); font-size:15px; padding:6px 2px; }
+  nav button.on { color:var(--green); box-shadow:inset 0 3px 0 var(--green); background:#f1f6f1; }
+  #calChip { margin-top:10px; font-size:15px; min-height:42px; padding:8px 10px; text-align:left; font-weight:500; }
+  .seg { display:flex; margin-bottom:8px; }
+  .seg button { border-radius:0; min-height:44px; padding:8px; }
+  .seg button:first-child { border-radius:10px 0 0 10px; } .seg button:last-child { border-radius:0 10px 10px 0; border-left:0; }
+  .seg button.on { background:var(--green); color:#fff; border-color:var(--green); }
+  #mapNote { display:none; margin-bottom:8px; padding:10px 12px; border-radius:10px; background:#fff4d6; border:1px solid #e2c36a; font-size:15px; }
+  #map { position:relative; height:56vh; overflow:hidden; border-radius:10px; background:#dde2d6; touch-action:none; user-select:none; }
+  .tile { position:absolute; left:0; top:0; width:256px; height:256px; pointer-events:none; }
+  #mapDots, #padDots { position:absolute; inset:0; pointer-events:none; }
+  .dot { position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #fff; background:var(--amber); box-shadow:0 0 3px #000; }
+  .dot.me { background:#1a73e8; width:18px; height:18px; margin:-9px 0 0 -9px; }
+  .dot.pin { background:var(--red); }
+  .dot span { position:absolute; left:16px; top:-5px; white-space:nowrap; font-size:12px; font-weight:700; color:#fff; text-shadow:0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
+  .acc { position:absolute; border-radius:50%; background:rgba(26,115,232,.18); border:1px solid rgba(26,115,232,.55); }
+  #padWrap { height:56vh; overflow:auto; border-radius:10px; background:#dde2d6; }
+  #padInner { position:relative; } #padImg { width:100%; display:block; }
+  .credit { font-size:11px; color:var(--dim); margin-top:4px; }
+</style>
+</head>
+<body>
+<header><div><b>Penetrometer</b><div id="conn">Not connected</div></div><button id="connect">Connect</button></header>
+<div id="banner"></div>
+<div id="note"></div>
+
+<div class="page" id="p-measure">
+<section>
+  <div class="two">
+    <div><h2>Depth</h2><div class="big"><span id="depth">–</span> <span class="unit">mm</span></div><div class="sub" id="depthSub">not zeroed</div></div>
+    <div><h2>Resistance</h2><div class="big"><span id="kpa">–</span> <span class="unit" id="kpaUnit">kPa</span></div><div class="sub" id="forceSub"></div></div>
+  </div>
+  <div class="row"><button id="zeroForce">Zero force<br><span class="unit">tip off the ground</span></button><button id="zeroDepth">Zero depth<br><span class="unit">tip on the surface</span></button></div>
+  <button id="calChip"></button>
+  <div class="sub" id="status"></div>
+</section>
+
+<section>
+  <h2>Push</h2>
+  <input type="text" id="name" placeholder="Site or point name">
+  <div class="row"><button class="go" id="rec">Start recording</button></div>
+  <div class="sub" id="recSub"></div>
+  <canvas id="chart" width="720" height="760"></canvas>
+  <div class="sub" id="legend"></div>
+</section>
+</div>
+
+<div class="page" id="p-map" hidden>
+<section>
+  <div class="seg"><button id="vSat" class="on">From above</button><button id="vPad">Paddock picture</button></div>
+  <div id="mapNote"></div>
+  <div id="satBox">
+    <div id="map"><div id="tiles"></div><div id="mapDots"></div></div>
+    <div class="row"><button id="zoomOut">−</button><button id="zoomIn">+</button><button id="findMe">Find me</button><button id="hereBtn" class="go" hidden>I am standing on it</button></div>
+    <div class="sub" id="mapSub"></div>
+    <div class="credit">Imagery: Esri, Maxar, Earthstar Geographics. Needs phone signal the first time an area is viewed.</div>
+  </div>
+  <div id="padBox" hidden>
+    <div id="padWrap"><div id="padInner"><img id="padImg" alt=""><div id="padDots"></div></div></div>
+    <div class="row"><button id="padOut">−</button><button id="padIn">+</button><button id="padPick">Choose picture</button><button id="padFix">Fix to the ground</button></div>
+    <div class="sub" id="padSub"></div>
+    <input type="file" id="padFile" accept="image/*" hidden>
+  </div>
+</section>
+</div>
+
+<div class="page" id="p-saved" hidden>
+<section>
+  <h2>Saved pushes</h2>
+  <div id="list"></div>
+  <div class="row"><button id="export">Export all (CSV)</button></div>
+  <div class="sub" id="storeSub"></div>
+</section>
+</div>
+
+<div class="page" id="p-setup" hidden>
+<section>
+  <h2>Calibrate force</h2>
+  <div class="sub" id="calNow"></div>
+  <div class="big" style="font-size:34px;margin-top:10px"><span id="calLive">–</span></div>
+  <div class="row"><button id="zeroForce2">Zero force<br><span class="unit">tip off the ground</span></button></div>
+  <div class="sub">1. Hold the tool upright with the tip off the ground and press Zero force. 2. Stand it on bathroom scales with a block under the tip, push to a steady reading, type what the scales show and press Add point. 3. Do several weights, then Save to penetrometer.</div>
+  <div class="row"><input type="number" id="kg" inputmode="decimal" step="0.1" placeholder="kg on the scales"><button id="addPoint">Add point</button></div>
+  <table><thead><tr><th>Weight</th><th>Counts</th><th>Per newton</th><th>Off line</th><th></th></tr></thead><tbody id="points"></tbody></table>
+  <div class="sub" id="fit"></div>
+  <div class="row"><button class="go" id="saveCal">Save to penetrometer</button></div>
+  <div class="row"><button id="useEst">Use the maker's test figure (not checked with a weight)</button><button id="clearCal">Clear calibration</button></div>
+</section>
+
+<section>
+  <h2>Depth sensor view</h2>
+  <div class="sub" id="roiNow"></div>
+  <div class="row"><button class="roi" data-n="16">Full</button><button class="roi" data-n="8">Half</button><button class="roi" data-n="6">Narrow</button></div>
+  <div class="sub">Full sees the shaft and reads short. Half is the setting tested on 14-12-2026.</div>
+</section>
+</div>
+
+<nav><button data-p="measure" class="on">Measure</button><button data-p="map">Map</button><button data-p="saved">Saved</button><button data-p="setup">Calibrate</button></nav>
+
+<script>
+const SVC = '7d2a0001-5c1e-4b8f-9a53-1f0c6e2b9a10', DATA = '7d2a0002-5c1e-4b8f-9a53-1f0c6e2b9a10',
+      CMD = '7d2a0003-5c1e-4b8f-9a53-1f0c6e2b9a10', CAL = '7d2a0004-5c1e-4b8f-9a53-1f0c6e2b9a10';
+const G = 9.80665, CONE_MM2 = 129.28, STOP_KPA = 5000;
+const EST_CPN = -2195;        // from the load cell's own test certificate (no. 2507 7890: 2.001 mV/V at 200 kg, g 9.78833) x amplifier gain 128. NOT checked with a known weight.
+const COLOURS = ['#1857a6', '#b46a00', '#7a2ea0', '#0b7f7f', '#a01c5c', '#4d6b00', '#8a4b1c', '#3a3f9c'];
+const $ = id => document.getElementById(id);
+
+let device = null, cmdCh = null, calCh = null, connected = false, lastPacket = 0;
+let cal = { cpn: 0, info: '', estimate: false };          // counts per newton, sign included
+let points = [];                                           // calibration points being collected: {kg, counts}
+let zeroRaw = null, zeroAt = 0, zeroDist = null;
+let recent = [];                                           // last few seconds of packets
+let now = null;                                            // latest reading, worked out
+let recording = null;                                      // the push being recorded
+let gps = null, saved = [], shown = new Set(), db = null, wake = null;
+const mapOpen = () => !$('p-map').hidden;
+
+// ---------- storage (IndexedDB) ----------
+function openDb() {
+  return new Promise((ok, bad) => {
+    const r = indexedDB.open('penetrometer');             // no version number: opens whatever is there, so an older copy of the page left open in another tab cannot block it
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('pushes')) r.result.createObjectStore('pushes', { keyPath: 'id' }); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  });
+}
+// the paddock picture lives in its own small store, separate from the pushes
+let mapDb = null;
+function openMapDb() {
+  return new Promise((ok, bad) => {
+    const r = indexedDB.open('penetrometer-map', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv', { keyPath: 'key' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  });
+}
+const kv = (mode, fn) => new Promise((ok, bad) => { const t = mapDb.transaction('kv', mode); const q = fn(t.objectStore('kv')); t.oncomplete = () => ok(q && q.result); t.onerror = () => bad(t.error); });
+const tx = (mode, fn) => new Promise((ok, bad) => { const t = db.transaction('pushes', mode); const q = fn(t.objectStore('pushes')); t.oncomplete = () => ok(q && q.result); t.onerror = () => bad(t.error); });
+async function loadSaved() { saved = (await tx('readonly', s => s.getAll())) || []; saved.sort((a, b) => b.id - a.id); drawList(); chart(); if (mapOpen()) { drawMap(); drawPad(); } }
+
+// ---------- Bluetooth ----------
+$('connect').onclick = async () => {
+  if (!navigator.bluetooth) return note('This browser has no Bluetooth support. Use Chrome on the phone.');
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+    device.addEventListener('gattserverdisconnected', dropped);
+    await link();
+  } catch (e) { if (e.name !== 'NotFoundError') note('Could not connect: ' + e.message); }
+};
+async function link() {
+  setConn('Connecting…');
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService(SVC);
+  const data = await svc.getCharacteristic(DATA);
+  cmdCh = await svc.getCharacteristic(CMD);
+  calCh = await svc.getCharacteristic(CAL);
+  await readCal();
+  data.addEventListener('characteristicvaluechanged', e => packet(e.target.value));
+  await data.startNotifications();
+  connected = true; setConn('Connected'); $('connect').textContent = 'Connected'; note('');
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+// The box went away (switched off, flat battery, or out of range). Say so, blank the numbers so nothing stale is
+// shown, and keep trying for as long as the app is open: it starts reading again by itself when the box is back.
+let waiting = false, lastT = 0;
+async function dropped() {
+  connected = false; $('connect').textContent = 'Connect';
+  if (recording) recording.dropouts++;
+  off('Penetrometer is off or out of range. Waiting for it: readings start again by themselves when it powers up.');
+  if (waiting) return;
+  waiting = true;
+  while (!connected && device) {
+    try { await link(); } catch (e) { await new Promise(r => setTimeout(r, 2000)); }
+  }
+  waiting = false;
+}
+function off(text) {
+  setConn('Penetrometer off'); now = null; recent = [];
+  for (const id of ['depth', 'kpa']) { $(id).textContent = '–'; $(id).style.color = ''; }
+  $('depthSub').textContent = ''; $('forceSub').textContent = ''; $('status').textContent = ''; $('calLive').textContent = '–'; $('banner').style.display = 'none';
+  note(text);
+}
+async function send(text) {
+  if (!cmdCh || !connected) { note('Not connected to the penetrometer.'); return false; }
+  await cmdCh.writeValueWithResponse(new TextEncoder().encode(text)); return true;
+}
+async function readCal() {
+  const [cpn, info] = new TextDecoder().decode(await calCh.readValue()).split('|');
+  const v = parseFloat(cpn);
+  if (v) cal = { cpn: v, info: info || '', estimate: /estimate/i.test(info || '') };
+  else if (!cal.estimate) cal = { cpn: 0, info: '', estimate: false };
+  drawCal();
+}
+function setConn(t) { $('conn').textContent = t; }
+function note(t) { $('note').textContent = t; $('note').style.display = t ? 'block' : 'none'; }
+
+// ---------- readings ----------
+function packet(v) {
+  const p = { t: v.getUint32(0, true), dist: v.getInt16(4, true), dstat: v.getUint8(6), raw: v.getInt32(7, true), mv: v.getUint16(11, true), roi: v.getUint8(13), at: Date.now() };
+  if (p.dist < 0) p.dist = null;
+  if (p.raw === 0x7FFFFFFF) p.raw = null;
+  lastPacket = p.at;
+  if (p.t < lastT && zeroRaw !== null) { zeroRaw = null; note('The penetrometer was switched off and on: zero the force again before the next push.'); }   // its clock restarted
+  lastT = p.t;
+  recent.push(p); while (recent.length && recent[0].at < p.at - 4000) recent.shift();
+  // depth: middle value of the last five valid distances, to take out the sensor's jitter
+  const d5 = recent.slice(-5).map(r => r.dist).filter(d => d !== null).sort((a, b) => a - b);
+  const dist = d5.length >= 3 ? d5[Math.floor(d5.length / 2)] : null;
+  const n = (p.raw !== null && zeroRaw !== null && cal.cpn) ? (p.raw - zeroRaw) / cal.cpn : null;
+  now = { p, dist, depth: (dist !== null && zeroDist !== null) ? zeroDist - dist : null, n, kpa: n === null ? null : n / CONE_MM2 * 1000 };
+  if (recording) {
+    recording.samples.push([p.t, p.dist, now.depth === null ? null : Math.round(now.depth), p.raw, n === null ? null : +n.toFixed(1), now.kpa === null ? null : Math.round(now.kpa)]);
+    if (now.kpa !== null && now.kpa > recording.maxKpa) recording.maxKpa = now.kpa;
+    if (now.depth !== null && now.depth > recording.maxDepth) recording.maxDepth = now.depth;
+    if (now.depth === null || now.kpa === null) recording.bad++;
+  }
+  show();
+}
+function avgRaw(ms) {
+  const v = recent.filter(r => r.at >= Date.now() - ms && r.raw !== null).map(r => r.raw);
+  if (v.length < 8) return null;
+  return { mean: v.reduce((a, b) => a + b, 0) / v.length, spread: Math.max(...v) - Math.min(...v) };
+}
+let lastDraw = 0;
+function show() {
+  const { p, depth, n, kpa } = now;
+  $('depth').textContent = depth === null ? (zeroDist === null && now.dist !== null ? now.dist : '–') : depth.toFixed(0);
+  $('depthSub').textContent = now.dist === null ? ({ 2: 'nothing in range straight ahead of the sensor', 7: 'target too far away', 4: 'target too far away', 254: 'depth sensor not found', 253: 'depth sensor stopped answering' }[p.dstat] || 'no valid distance (code ' + p.dstat + ')') : zeroDist === null ? 'not zeroed: showing distance to the plate' : 'sensor reads ' + now.dist + ' mm';
+  if (kpa !== null) {
+    $('kpa').textContent = kpa.toFixed(0); $('kpaUnit').textContent = 'kPa';
+    $('forceSub').innerHTML = n.toFixed(0) + ' N · ' + (n / G).toFixed(1) + ' kg' + (cal.estimate ? ' · <span class="est">ESTIMATE</span>' : '');
+  } else {
+    $('kpa').textContent = p.raw === null ? '–' : (zeroRaw === null ? p.raw : Math.round(p.raw - zeroRaw));
+    $('kpaUnit').textContent = 'raw';
+    $('forceSub').textContent = p.raw === null ? 'no load cell reading' : !cal.cpn ? 'not calibrated' : 'zero the force first';
+  }
+  $('calLive').textContent = p.raw === null ? 'no load cell reading' : zeroRaw === null ? 'not zeroed' : n !== null ? (n / G).toFixed(1) + ' kg' : Math.round(p.raw - zeroRaw) + ' counts';
+  $('kpa').style.color = kpa !== null && kpa >= STOP_KPA ? 'var(--red)' : '';
+  const over = kpa !== null && kpa >= STOP_KPA;
+  $('banner').style.display = over ? 'block' : 'none';
+  if (over) { $('banner').textContent = 'STOP: over ' + STOP_KPA + ' kPa. Ease off.'; if (navigator.vibrate) navigator.vibrate(200); }
+  $('status').textContent = 'Battery ' + (p.mv ? (p.mv / 1000).toFixed(2) + ' V' : '–') + ' · GPS ' + (gps ? '±' + gps.acc.toFixed(0) + ' m' : 'no fix') +
+    (zeroRaw !== null ? ' · force zeroed ' + Math.round((Date.now() - zeroAt) / 60000) + ' min ago' : '');
+  $('roiNow').textContent = 'Now ' + p.roi + ' of 16.';
+  if (recording) $('recSub').textContent = 'Recording: ' + recording.samples.length + ' readings, ' + recording.maxDepth.toFixed(0) + ' mm, max ' + recording.maxKpa.toFixed(0) + ' kPa';
+  if (Date.now() - lastDraw > 200) { lastDraw = Date.now(); chart(); }
+}
+setInterval(() => { if (connected && Date.now() - lastPacket > 1500) setConn('Connected, but no readings arriving'); else if (connected) setConn('Connected'); }, 1000);
+
+// ---------- zero ----------
+$('zeroForce').onclick = () => {
+  const a = avgRaw(2000);
+  if (!a) return note('No load cell readings in the last 2 seconds.');
+  zeroRaw = a.mean; zeroAt = Date.now();
+  note('Force zeroed. It moved ' + a.spread.toFixed(0) + ' counts while averaging' + (a.spread > 2000 ? ': that is a lot, hold it still and zero again.' : '.'));
+  setTimeout(() => note(''), 4000);
+};
+$('zeroForce2').onclick = $('zeroForce').onclick;
+$('zeroDepth').onclick = () => {
+  if (!now || now.dist === null) return note('No valid distance to zero on.');
+  zeroDist = now.dist; note('Depth zeroed at ' + zeroDist + ' mm.'); setTimeout(() => note(''), 3000);
+};
+
+// ---------- GPS ----------
+if (navigator.geolocation) navigator.geolocation.watchPosition(
+  g => { gps = { lat: g.coords.latitude, lon: g.coords.longitude, acc: g.coords.accuracy, at: g.timestamp }; if (recording && (!recording.gps || gps.acc < recording.gps.acc)) recording.gps = gps; if (mapOpen()) { drawMap(); drawPad(); } },
+  () => { gps = null; }, { enableHighAccuracy: true, maximumAge: 5000 });
+
+// ---------- recording ----------
+$('rec').onclick = async () => {
+  if (!recording) {
+    if (!connected) return note('Connect to the penetrometer first.');
+    if (zeroDist === null) return note('Zero the depth with the tip on the surface first.');
+    if (zeroRaw === null || !cal.cpn) return note(!cal.cpn ? 'No force calibration. Open Calibrate at the bottom.' : 'Zero the force first.');
+    recording = { id: Date.now(), name: $('name').value.trim() || 'Point ' + (saved.length + 1), started: new Date().toISOString(), gps: gps,
+      zeroRaw, zeroDist, cpn: cal.cpn, calInfo: cal.info, estimate: cal.estimate, roi: now.p.roi, samples: [], maxKpa: 0, maxDepth: 0, bad: 0, dropouts: 0 };
+    $('rec').textContent = 'Stop and save'; $('rec').className = 'stop';
+  } else {
+    const r = recording; recording = null;
+    $('rec').textContent = 'Start recording'; $('rec').className = 'go';
+    if (r.samples.length < 5) { $('recSub').textContent = 'Nothing saved: fewer than 5 readings.'; return; }
+    r.maxKpa = Math.round(r.maxKpa); r.maxDepth = Math.round(r.maxDepth);
+    try { await tx('readwrite', s => s.put(r)); } catch (e) { return note('SAVE FAILED: ' + e); }
+    shown.add(r.id); $('name').value = '';
+    $('recSub').textContent = 'Saved "' + r.name + '": ' + r.samples.length + ' readings' + (r.bad ? ', ' + r.bad + ' without a valid depth or force' : '') + (r.dropouts ? ', connection dropped ' + r.dropouts + ' time(s)' : '') + '.';
+    await loadSaved();
+  }
+};
+
+// ---------- chart: resistance across, depth down ----------
+function chart() {
+  const c = $('chart'), x = c.getContext('2d'), W = c.width, H = c.height, L = 70, T = 44, R = 44, B = 16;
+  const sets = saved.filter(r => shown.has(r.id)).map((r, i) => ({ r, colour: COLOURS[i % COLOURS.length], w: 3 }));
+  if (recording) sets.push({ r: recording, colour: '#c0281c', w: 5 });
+  let maxK = 1000, maxD = 600;
+  for (const s of sets) { maxK = Math.max(maxK, s.r.maxKpa); maxD = Math.max(maxD, s.r.maxDepth); }
+  maxK = Math.ceil(maxK / 1000) * 1000; maxD = Math.ceil(maxD / 100) * 100;
+  const px = k => L + k / maxK * (W - L - R), py = d => T + d / maxD * (H - T - B);
+  x.clearRect(0, 0, W, H); x.font = '22px Roboto, Arial'; x.lineWidth = 1;
+  x.fillStyle = '#566056'; x.strokeStyle = '#cfd4c8';
+  x.textAlign = 'center';
+  for (let k = 0; k <= maxK; k += maxK / 5) { x.beginPath(); x.moveTo(px(k), T); x.lineTo(px(k), H - B); x.stroke(); x.fillText(k.toFixed(0), px(k), T - 12); }
+  x.textAlign = 'right';
+  for (let d = 0; d <= maxD; d += 100) { x.beginPath(); x.moveTo(L, py(d)); x.lineTo(W - R, py(d)); x.stroke(); x.fillText(d, L - 8, py(d) + 8); }
+  if (maxK >= STOP_KPA) { x.strokeStyle = '#c0281c'; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(px(STOP_KPA), T); x.lineTo(px(STOP_KPA), H - B); x.stroke(); x.setLineDash([]); }
+  for (const s of sets) {
+    x.strokeStyle = s.colour; x.lineWidth = s.w; x.lineJoin = 'round'; x.beginPath();
+    let pen = false;
+    for (const q of s.r.samples) {
+      if (q[2] === null || q[5] === null) { pen = false; continue; }
+      const X = px(Math.max(0, q[5])), Y = py(Math.max(0, q[2]));
+      pen ? x.lineTo(X, Y) : x.moveTo(X, Y); pen = true;
+    }
+    x.stroke();
+  }
+  $('legend').innerHTML = 'kPa across the top, depth in mm down the side. ' + sets.map(s => '<span class="sw" style="background:' + s.colour + '"></span>' + esc(s.r.name)).join(' &nbsp; ');
+}
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+// ---------- saved list ----------
+function drawList() {
+  $('list').innerHTML = saved.length ? saved.map(r => {
+    const d = new Date(r.started), when = d.toLocaleDateString('en-AU') + ' ' + d.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' });
+    return '<div class="rec"><input type="checkbox" data-id="' + r.id + '"' + (shown.has(r.id) ? ' checked' : '') + '><div class="t"><b>' + esc(r.name) + '</b><span>' + when +
+      ' · ' + r.maxDepth + ' mm · max ' + r.maxKpa + ' kPa' + (r.estimate ? ' · <span class="est">estimate</span>' : '') +
+      (r.gps ? ' · ' + r.gps.lat.toFixed(5) + ', ' + r.gps.lon.toFixed(5) + ' ±' + r.gps.acc.toFixed(0) + ' m' : ' · no GPS') + '</span></div>' +
+      '<button class="small" data-del="' + r.id + '">Delete</button></div>';
+  }).join('') : '<div class="sub">None yet.</div>';
+  $('list').querySelectorAll('input').forEach(b => b.onchange = () => { const id = +b.dataset.id; b.checked ? shown.add(id) : shown.delete(id); chart(); });
+  $('list').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (b.dataset.sure) { await tx('readwrite', s => s.delete(+b.dataset.del)); shown.delete(+b.dataset.del); loadSaved(); }
+    else { b.dataset.sure = 1; b.textContent = 'Sure?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Delete'; }, 3000); }
+  });
+  $('storeSub').textContent = saved.length + ' push(es) kept on this phone, in this browser. Export regularly: clearing Chrome\'s site data would remove them.';
+}
+$('export').onclick = async () => {
+  if (!saved.length) return note('Nothing to export yet.');
+  const rows = ['push,started,lat,lon,gps_accuracy_m,calibration,counts_per_newton,estimate,force_zero_raw,depth_zero_mm,sensor_view,controller_ms,distance_mm,depth_mm,load_raw,force_N,resistance_kPa'];
+  for (const r of [...saved].reverse()) for (const q of r.samples)
+    rows.push(['"' + r.name.replace(/"/g, '""') + '"', r.started, r.gps ? r.gps.lat : '', r.gps ? r.gps.lon : '', r.gps ? r.gps.acc.toFixed(1) : '', '"' + (r.calInfo || '') + '"', r.cpn, r.estimate ? 'yes' : 'no',
+      Math.round(r.zeroRaw), r.zeroDist, r.roi, ...q.map(v => v === null ? '' : v)].join(','));
+  const d = new Date(), stamp = [d.getDate(), d.getMonth() + 1, d.getFullYear()].map(n => String(n).padStart(2, '0')).join('-');
+  const file = new File([rows.join('\n')], 'penetrometer_' + stamp + '.csv', { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: file.name }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+};
+
+// ---------- calibration ----------
+function fit() {
+  const p = points.filter(q => q.kg > 0); if (!p.length) return 0;
+  let sxy = 0, sxx = 0; for (const q of p) { const n = q.kg * G; sxy += n * q.counts; sxx += n * n; }
+  return sxy / sxx;
+}
+function drawCal() {
+  $('calNow').innerHTML = !cal.cpn ? 'The penetrometer has no calibration.' : cal.estimate ? '<span class="est">Using the maker\'s test figure: ' + Math.abs(cal.cpn).toFixed(0) + ' counts per newton. Not checked with a known weight yet.</span>'
+    : 'In the penetrometer: ' + Math.abs(cal.cpn).toFixed(1) + ' counts per newton (' + esc(cal.info) + ').';
+  $('calChip').innerHTML = !cal.cpn ? '<span class="est">Not calibrated.</span> Tap to calibrate' : cal.estimate ? '<span class="est">Maker\'s test figure, unchecked.</span> Tap to calibrate' : 'Calibrated ' + esc(cal.info.split(',')[0]);
+  const k = fit();
+  $('points').innerHTML = points.map((q, i) => { const n = q.kg * G; return '<tr><td>' + q.kg.toFixed(1) + ' kg</td><td>' + q.counts.toFixed(0) + '</td><td>' + (q.counts / n).toFixed(1) + '</td><td>' + (k ? (q.counts / k - n).toFixed(1) + ' N' : '–') + '</td><td><button class="small" data-i="' + i + '">×</button></td></tr>'; }).join('');
+  $('points').querySelectorAll('button').forEach(b => b.onclick = () => { points.splice(+b.dataset.i, 1); drawCal(); });
+  $('fit').textContent = k ? 'These points give ' + Math.abs(k).toFixed(1) + ' counts per newton. Heaviest ' + Math.max(...points.map(q => q.kg)).toFixed(1) + ' kg; the stop limit is 66 kg.' : '';
+}
+$('addPoint').onclick = () => {
+  const kg = parseFloat($('kg').value), a = avgRaw(2000);
+  if (!(kg > 0)) return note('Type the weight in kg first.');
+  if (zeroRaw === null) return note('Zero the force first, with the tip off the ground.');
+  if (!a) return note('No load cell readings in the last 2 seconds.');
+  points.push({ kg, counts: a.mean - zeroRaw }); points.sort((p, q) => p.kg - q.kg); $('kg').value = ''; drawCal();
+  note('Added ' + kg + ' kg. It moved ' + a.spread.toFixed(0) + ' counts while averaging' + (a.spread > Math.abs(a.mean - zeroRaw) * 0.03 ? ': more than 3 percent of the reading, so hold steadier and redo it.' : '.'));
+};
+$('saveCal').onclick = async () => {
+  const k = fit(); if (!k) return note('Add at least one weight first.');
+  const d = new Date(), info = [d.getDate(), d.getMonth() + 1, d.getFullYear()].map(n => String(n).padStart(2, '0')).join('-') + ',' + points.filter(q => q.kg > 0).length + 'pts,max' + Math.max(...points.map(q => q.kg)).toFixed(0) + 'kg';
+  if (await send('cal ' + k.toFixed(3) + ' ' + info)) { cal = { cpn: 0, info: '', estimate: false }; await readCal(); note(cal.cpn ? 'Calibration saved in the penetrometer.' : 'The penetrometer did not keep it. Try again.'); }
+};
+$('useEst').onclick = () => { cal = { cpn: EST_CPN, info: 'estimate, not calibrated', estimate: true }; drawCal(); note('Using the maker\'s test figure. Every reading and saved push is marked as an estimate until a known weight confirms it.'); };
+$('clearCal').onclick = async function () {
+  if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = 'Sure? Tap again'; setTimeout(() => { delete this.dataset.sure; this.textContent = 'Clear calibration'; }, 3000); return; }
+  points = []; cal = { cpn: 0, info: '', estimate: false };
+  if (connected) { await send('cal 0'); await readCal(); } else drawCal();
+};
+document.querySelectorAll('.roi').forEach(b => b.onclick = () => send('roi ' + b.dataset.n));
+
+// ---------- pages ----------
+function page(name) {
+  for (const p of document.querySelectorAll('.page')) p.hidden = p.id !== 'p-' + name;
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.p === name);
+  scrollTo(0, 0);
+  if (name === 'map') { drawMap(); drawPad(); }
+  if (name === 'measure') chart();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => page(b.dataset.p));
+$('calChip').onclick = () => page('setup');
+
+// ---------- map from above: satellite picture tiles, where you are, and the saved pushes ----------
+const TILE = (z, x, y) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x;
+const mp = { lat: -25.5, lon: 134, z: 4, follow: true, fixed: false }, tiles = new Map();
+const wpx = (lat, lon, z) => { const s = 256 * 2 ** z, r = lat * Math.PI / 180; return [(lon + 180) / 360 * s, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * s]; };
+const wll = (x, y, z) => { const s = 256 * 2 ** z; return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / s))) * 180 / Math.PI, x / s * 360 - 180]; };
+const dot = (left, top, cls, label) => '<div class="dot ' + cls + '" style="left:' + left + ';top:' + top + '">' + (label ? '<span>' + esc(label) + '</span>' : '') + '</div>';
+let pin = null;                                            // while fixing the paddock picture: { stage, x, y, got: [] }
+function drawMap() {
+  const el = $('map'), W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  if (mp.follow && gps) { mp.lat = gps.lat; mp.lon = gps.lon; if (!mp.fixed) { mp.z = 17; mp.fixed = true; } }
+  const [cx, cy] = wpx(mp.lat, mp.lon, mp.z), x0 = cx - W / 2, y0 = cy - H / 2, n = 2 ** mp.z, want = new Set();
+  for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++) for (let tX = Math.floor(x0 / 256); tX <= Math.floor((x0 + W) / 256); tX++) {
+    if (ty < 0 || ty >= n) continue;
+    const key = mp.z + '/' + tX + '/' + ty; want.add(key);
+    let im = tiles.get(key);
+    if (!im) { im = new Image(); im.crossOrigin = 'anonymous'; im.className = 'tile'; im.draggable = false; im.src = TILE(mp.z, ((tX % n) + n) % n, ty); $('tiles').appendChild(im); tiles.set(key, im); }
+    im.style.transform = 'translate(' + Math.round(tX * 256 - x0) + 'px,' + Math.round(ty * 256 - y0) + 'px)';
+  }
+  for (const [k, im] of tiles) if (!want.has(k)) { im.remove(); tiles.delete(k); }
+  const at = (lat, lon) => { const [x, y] = wpx(lat, lon, mp.z); return [(x - x0).toFixed(0) + 'px', (y - y0).toFixed(0) + 'px']; };
+  let h = '';
+  for (const r of saved) if (r.gps) h += dot(...at(r.gps.lat, r.gps.lon), 'push', r.name + ' · ' + r.maxKpa + ' kPa');
+  if (pin) pin.got.forEach((g, i) => h += dot(...at(g.lat, g.lon), 'pin', 'Spot ' + (i + 1)));
+  if (gps) {
+    const [x, y] = at(gps.lat, gps.lon), rad = gps.acc / (156543.03 * Math.cos(gps.lat * Math.PI / 180) / n);
+    if (rad > 12) h += '<div class="acc" style="left:' + x + ';top:' + y + ';width:' + (2 * rad).toFixed(0) + 'px;height:' + (2 * rad).toFixed(0) + 'px;margin:-' + rad.toFixed(0) + 'px 0 0 -' + rad.toFixed(0) + 'px"></div>';
+    h += dot(x, y, 'me', '');
+  }
+  $('mapDots').innerHTML = h;
+  const withGps = saved.filter(r => r.gps).length;
+  $('mapSub').textContent = (gps ? 'You: ' + gps.lat.toFixed(5) + ', ' + gps.lon.toFixed(5) + ' ±' + gps.acc.toFixed(0) + ' m' : 'No GPS position yet') + ' · ' + withGps + ' saved push(es) with a position' + (mp.follow ? '' : ' · not following you, press Find me');
+}
+let drag = null;
+$('map').addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false }; try { $('map').setPointerCapture(e.pointerId); } catch (x) {} });
+$('map').addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
+  const [cx, cy] = wpx(mp.lat, mp.lon, mp.z);
+  [mp.lat, mp.lon] = wll(cx - (e.clientX - drag.x), cy - (e.clientY - drag.y), mp.z);
+  drag.moved = true; drag.x = e.clientX; drag.y = e.clientY; mp.follow = false; mp.fixed = true; drawMap();
+});
+$('map').addEventListener('pointerup', e => {
+  const d = drag; drag = null; if (!d || d.moved) return;
+  const b = $('map').getBoundingClientRect(), [cx, cy] = wpx(mp.lat, mp.lon, mp.z);
+  mapTap(...wll(cx + e.clientX - b.left - b.width / 2, cy + e.clientY - b.top - b.height / 2, mp.z));
+});
+$('map').addEventListener('pointercancel', () => { drag = null; });
+$('zoomIn').onclick = () => { mp.z = Math.min(18, mp.z + 1); mp.fixed = true; drawMap(); };
+$('zoomOut').onclick = () => { mp.z = Math.max(3, mp.z - 1); mp.fixed = true; drawMap(); };
+$('findMe').onclick = () => { if (!gps) return mapNote('No GPS position yet. Check that location is switched on and allowed for this page.'); mp.follow = true; if (mp.z < 15) mp.z = 17; drawMap(); };
+function mapNote(t) { $('mapNote').textContent = t; $('mapNote').style.display = t ? 'block' : 'none'; }
+function view(v) {
+  $('satBox').hidden = v !== 'sat'; $('padBox').hidden = v !== 'pad';
+  $('vSat').classList.toggle('on', v === 'sat'); $('vPad').classList.toggle('on', v === 'pad');
+  $('hereBtn').hidden = !(pin && pin.stage === 'map');
+  drawMap(); drawPad();
+}
+$('vSat').onclick = () => view('sat'); $('vPad').onclick = () => view('pad');
+
+// ---------- paddock picture: any picture of the paddocks, fixed to the ground by two known spots ----------
+let pad = null, padZoom = 1;                               // pad = { blob, pins: [{x, y, lat, lon}], url }
+const merc = (lat, lon) => wpx(lat, lon, 0).map(v => v / 256);
+function padXY(lat, lon) {                                 // how far across and down the picture a position falls (0 to 1), or null
+  const im = $('padImg'); if (!pad || pad.pins.length < 2 || !im.naturalWidth) return null;
+  const W = im.naturalWidth, H = im.naturalHeight, [a, b] = pad.pins, ma = merc(a.lat, a.lon), mb = merc(b.lat, b.lon), m = merc(lat, lon);
+  const dmx = mb[0] - ma[0], dmy = mb[1] - ma[1], dpx = (b.x - a.x) * W, dpy = (b.y - a.y) * H, den = dmx * dmx + dmy * dmy;
+  const ar = (dpx * dmx + dpy * dmy) / den, ai = (dpy * dmx - dpx * dmy) / den, ux = m[0] - ma[0], uy = m[1] - ma[1];
+  return [(a.x * W + ar * ux - ai * uy) / W, (a.y * H + ai * ux + ar * uy) / H];
+}
+function drawPad() {
+  if ($('padBox').hidden) return;
+  $('padWrap').hidden = !pad; $('padInner').style.width = (100 * padZoom) + '%';
+  $('padFix').textContent = pad && pad.pins.length === 2 ? 'Fix again' : 'Fix to the ground';
+  if (!pad) { $('padSub').textContent = 'No paddock picture yet. Choose one from this phone: a farm map, a drawing or a screenshot taken looking straight down, with north at the top or not.'; return; }
+  const pc = v => (v * 100).toFixed(2) + '%'; let h = '', me = null;
+  (pin ? pin.got : pad.pins).forEach((g, i) => h += dot(pc(g.x), pc(g.y), 'pin', 'Spot ' + (i + 1)));
+  if (pin && pin.stage === 'map') h += dot(pc(pin.x), pc(pin.y), 'pin', 'Spot ' + (pin.got.length + 1));
+  if (!pin && pad.pins.length === 2) {
+    for (const r of saved) if (r.gps) { const q = padXY(r.gps.lat, r.gps.lon); if (q) h += dot(pc(q[0]), pc(q[1]), 'push', r.name + ' · ' + r.maxKpa + ' kPa'); }
+    if (gps) { me = padXY(gps.lat, gps.lon); if (me) h += dot(pc(me[0]), pc(me[1]), 'me', ''); }
+  }
+  $('padDots').innerHTML = h;
+  $('padSub').textContent = pin ? '' : pad.pins.length < 2 ? 'The picture is not fixed to the ground yet, so no position can be shown on it. Press Fix to the ground.'
+    : !gps ? 'No GPS position yet.' : (me && me[0] >= 0 && me[0] <= 1 && me[1] >= 0 && me[1] <= 1) ? 'Blue dot is you, ±' + gps.acc.toFixed(0) + ' m.' : 'You are outside the area this picture covers.';
+}
+async function savePad() { await kv('readwrite', s => s.put({ key: 'paddock', blob: pad.blob, pins: pad.pins })); }
+async function loadPad() {
+  const r = await kv('readonly', s => s.get('paddock'));
+  if (r) { pad = { blob: r.blob, pins: r.pins || [], url: URL.createObjectURL(r.blob) }; $('padImg').src = pad.url; }
+}
+$('padImg').onload = drawPad;
+$('padPick').onclick = () => $('padFile').click();
+$('padFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (pad && pad.url) URL.revokeObjectURL(pad.url);
+  pad = { blob: f, pins: [], url: URL.createObjectURL(f) }; pin = null; padZoom = 1; $('padImg').src = pad.url;
+  try { await savePad(); mapNote('Picture kept on this phone. Now press Fix to the ground.'); } catch (x) { mapNote('Could not keep the picture: ' + x); }
+  e.target.value = ''; drawPad();
+};
+$('padIn').onclick = () => { padZoom = Math.min(4, padZoom * 1.5); drawPad(); };
+$('padOut').onclick = () => { padZoom = Math.max(1, padZoom / 1.5); drawPad(); };
+$('padFix').onclick = () => {
+  if (!pad) return mapNote('Choose a picture first.');
+  pin = { stage: 'pic', got: [] }; view('pad');
+  mapNote('Spot 1 of 2: tap a place on the picture that you can also find from above, such as a gate or a fence corner.');
+};
+$('padInner').onclick = e => {
+  if (!pin || pin.stage !== 'pic') return;
+  const b = $('padInner').getBoundingClientRect();
+  pin.x = (e.clientX - b.left) / b.width; pin.y = (e.clientY - b.top) / b.height; pin.stage = 'map';
+  mp.follow = false; view('sat');
+  mapNote('Now tap the same place on the view from above. Drag and use + and − to find it. If you are standing on that spot, press "I am standing on it" instead.');
+};
+$('hereBtn').onclick = () => { if (!gps) return mapNote('No GPS position yet.'); mapTap(gps.lat, gps.lon); };
+async function mapTap(lat, lon) {
+  if (!pin || pin.stage !== 'map') return;
+  if (pin.got.length === 1) {
+    const g = pin.got[0], metres = Math.hypot((lat - g.lat) * 111320, (lon - g.lon) * 111320 * Math.cos(lat * Math.PI / 180));
+    if (metres < 30) return mapNote('That is only ' + metres.toFixed(0) + ' m from spot 1. Tap the right place for spot 2; the two spots need to be at least 30 m apart.');
+  }
+  pin.got.push({ x: pin.x, y: pin.y, lat, lon });
+  if (pin.got.length < 2) { pin.stage = 'pic'; view('pad'); return mapNote('Spot 2 of 2: tap a second place on the picture, as far from the first as you can.'); }
+  pad.pins = pin.got; pin = null;
+  try { await savePad(); mapNote('Picture fixed to the ground. Your position and the saved pushes now show on it.'); } catch (x) { mapNote('Could not keep it: ' + x); }
+  view('pad'); setTimeout(() => mapNote(''), 6000);
+}
+
+// ---------- start ----------
+(async () => {
+  drawCal(); chart();
+  db = await openDb(); await loadSaved();
+  try { mapDb = await openMapDb(); await loadPad(); } catch (e) { mapNote('The paddock picture store could not be opened: ' + e); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && connected) { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
+})();
+</script>
+</body>
+</html>
